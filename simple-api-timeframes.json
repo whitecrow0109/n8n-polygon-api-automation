@@ -1,0 +1,255 @@
+{
+  "name": "Multi-Timeframe Crypto Data API",
+  "nodes": [
+    {
+      "parameters": {
+        "mode": "webhook",
+        "webhookId": "crypto-data"
+      },
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        300
+      ],
+      "id": "manual-trigger",
+      "name": "Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://api.twelvedata.com/time_series",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "twelveDataApi",
+        "qs": {
+          "symbol": "BTC/USD",
+          "interval": "1min",
+          "apikey": "YOUR_API_KEY_HERE",
+          "format": "json",
+          "outputsize": "30"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        200,
+        100
+      ],
+      "id": "http-1min",
+      "name": "HTTP 1m"
+    },
+    {
+      "parameters": {
+        "url": "https://api.twelvedata.com/time_series",
+        "authentication": "predefinedCredentialType", 
+        "nodeCredentialType": "twelveDataApi",
+        "qs": {
+          "symbol": "BTC/USD",
+          "interval": "15min",
+          "apikey": "YOUR_API_KEY_HERE",
+          "format": "json",
+          "outputsize": "30"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        200,
+        300
+      ],
+      "id": "http-15min",
+      "name": "HTTP 15m"
+    },
+    {
+      "parameters": {
+        "url": "https://api.twelvedata.com/time_series",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "twelveDataApi", 
+        "qs": {
+          "symbol": "BTC/USD",
+          "interval": "1h",
+          "apikey": "YOUR_API_KEY_HERE",
+          "format": "json",
+          "outputsize": "30"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        200,
+        500
+      ],
+      "id": "http-1hour",
+      "name": "HTTP 1h"
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 2.1,
+      "position": [
+        600,
+        300
+      ],
+      "id": "merge-responses",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Format the merged API responses\nconst allData = $input.all();\n\nconst formattedResponse = {\n  timestamp: new Date().toISOString(),\n  symbol: \"BTC/USD\",\n  data: {\n    \"1min\": allData[0] || null,\n    \"15min\": allData[1] || null, \n    \"1hour\": allData[2] || null\n  },\n  status: \"success\",\n  source: \"live_api\"\n};\n\nreturn formattedResponse;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        300
+      ],
+      "id": "format-response",
+      "name": "Format Response"
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "btc/timeframes",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -200,
+        500
+      ],
+      "id": "webhook-endpoint",
+      "name": "API Endpoint",
+      "webhookId": "btc-timeframes"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1000,
+        300
+      ],
+      "id": "respond-webhook",
+      "name": "Send Response"
+    }
+  ],
+  "connections": {
+    "Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP 1m",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP 15m", 
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP 1h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP 1m": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP 15m": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "HTTP 1h": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Format Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Response": {
+      "main": [
+        [
+          {
+            "node": "Send Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API Endpoint": {
+      "main": [
+        [
+          {
+            "node": "HTTP 1m",
+            "type": "main", 
+            "index": 0
+          },
+          {
+            "node": "HTTP 15m",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP 1h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "instanceId": "de2e2b1b81eb77d4fc4b3991d9d646306f731450de3e07cfd665ed0a96bd3373"
+  },
+  "tags": []
+}
